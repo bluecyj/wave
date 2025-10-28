@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>探究聲音三要素</title> 
+
+<script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // 設定 Tailwind CSS 配置，使用 Inter 字體 (工業風格配置)
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        'accent-rust': '#d97706',    // 工業風強調色 (深鏽橙)
+                        'bg-dark': '#1f2937',        // 主要背景 (深藍灰/混凝土色)
+                        'card-dark': '#374151',      // 卡片背景 (深灰)
+                        'oscilloscope-bg': '#000000', // 純黑示波器
+                        'wave-color': '#06b6d4',     // 技術青色波形
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 確保 Canvas 填滿其容器 */
+        #oscilloscope-canvas {
+            width: 100%;
+            height: 100%;
+        }
+        /* 隱藏預設的 input[type="range"] 焦點框，讓介面更美觀 */
+        input[type="range"]:focus {
+            outline: none;
+        }
+        /* 整體靠上對齊 */
+        body {
+            align-items: flex-start;
+        }
+        /* 針對深色背景下的滑桿樣式微調 */
+        input[type="range"]::-webkit-slider-thumb {
+            @apply appearance-none w-4 h-4 rounded-full bg-accent-rust cursor-pointer;
+        }
+    </style>
+</head>
+<body class="bg-bg-dark p-4 sm:p-6 md:p-8 font-sans min-h-screen flex flex-col items-center">
+
+    <div class="w-full max-w-5xl">
+        <h1 class="text-3xl font-bold text-gray-100 mb-6 text-left">探究聲音三要素</h1> 
+
+<div class="flex flex-wrap lg:flex-nowrap gap-6 w-full">
+
+            
+
+<div id="controls-panel" class="controls w-full lg:w-1/3 p-6 bg-card-dark rounded-xl shadow-2xl border border-gray-700 h-fit">
+                <h2 class="text-xl font-semibold mb-5 text-gray-200">聲音控制</h2>
+                
+                
+
+<div class="control-group mb-6">
+                    <label for="waveform-selector" class="block text-sm font-medium text-gray-400 mb-2">
+                        音色 (Waveform Type):
+                    </label>
+                    <select id="waveform-selector" class="w-full p-2 border border-gray-600 rounded bg-gray-700 text-gray-100 focus:outline-none focus:ring-2 focus:ring-accent-rust">
+                        <option value="sine" selected>正弦波 (Sine)</option>
+                        <option value="sawtooth">鋸齒波 (Sawtooth)</option>
+                        <option value="filtered-sawtooth">柔和鋸齒波 (Soft Saw)</option> 
+
+<option value="triangle">三角波 (Triangle)</option> 
+
+<option value="clarinet">單簧管 (Clarinet)</option>
+                        <option value="flute">長笛 (Flute)</option>
+                    </select>
+                </div>
+
+                
+                <!-- 頻率滑桿改為音調滑桿，移除數值輸入和顯示 -->
+<div class="control-group mb-6">
+                    <label for="frequency-slider" class="block text-sm font-medium text-gray-400 mb-2">
+                        音調 (Pitch):
+                    </label>
+                    <input type="range" id="frequency-slider" min="220" max="880" value="440.0" step="0.1" 
+                           class="w-full h-2 bg-gray-600 rounded-lg appearance-none cursor-pointer range-lg">
+                    <div class="flex justify-between text-sm text-gray-400 mt-1">
+                        <span>低 (Low)</span>
+                        <span>高 (High)</span>
+                    </div>
+                </div>
+                
+                
+
+<div class="control-group mb-6">
+                    <label class="block text-sm font-medium text-gray-400 mb-2">
+                        快速音調設定 (Quick Pitch Presets):
+                    </label>
+                    <div class="flex space-x-2">
+                        <!-- 修正: 將 bg-gray-700 改為 bg-gray-500，並調整 hover 顏色，使其更明顯 -->
+                        <button id="freq-220" data-freq="220.0" class="flex-1 pitch-btn py-2 px-3 text-sm rounded-lg bg-gray-500 text-gray-100 hover:bg-gray-400 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">A3</button>
+                        <button id="freq-440" data-freq="440.0" class="flex-1 py-2 px-3 text-sm rounded-lg bg-gray-500 text-gray-100 hover:bg-gray-400 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">A4</button>
+                        <button id="freq-880" data-freq="880.0" class="flex-1 py-2 px-3 text-sm rounded-lg bg-gray-500 text-gray-100 hover:bg-gray-400 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">A5</button>
+                    </div>
+                </div>
+                
+                <!-- 新增 C4-C5 八個音調按鈕 (維持 bg-gray-600) -->
+                <div class="control-group mb-8">
+                    <div class="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                        <button data-freq="261.63" class="pitch-btn py-2 px-1 text-sm rounded-lg bg-gray-600 text-gray-200 hover:bg-gray-500 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">C4</button>
+                        <button data-freq="293.66" class="pitch-btn py-2 px-1 text-sm rounded-lg bg-gray-600 text-gray-200 hover:bg-gray-500 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">D4</button>
+                        <button data-freq="329.63" class="pitch-btn py-2 px-1 text-sm rounded-lg bg-gray-600 text-gray-200 hover:bg-gray-500 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">E4</button>
+                        <button data-freq="349.23" class="pitch-btn py-2 px-1 text-sm rounded-lg bg-gray-600 text-gray-200 hover:bg-gray-500 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">F4</button>
+                        <button data-freq="392.00" class="pitch-btn py-2 px-1 text-sm rounded-lg bg-gray-600 text-gray-200 hover:bg-gray-500 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">G4</button>
+                        <button data-freq="440.00" class="pitch-btn py-2 px-1 text-sm rounded-lg bg-gray-600 text-gray-200 hover:bg-gray-500 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">A4</button>
+                        <button data-freq="493.88" class="pitch-btn py-2 px-1 text-sm rounded-lg bg-gray-600 text-gray-200 hover:bg-gray-500 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">B4</button>
+                        <button data-freq="523.25" class="pitch-btn py-2 px-1 text-sm rounded-lg bg-gray-600 text-gray-200 hover:bg-gray-500 transition duration-200 focus:outline-none focus:ring-2 focus:ring-accent-rust">C5</button>
+                    </div>
+                </div>
+                
+                
+
+<div class="control-group mb-8">
+                    <label for="volume-slider" class="block text-sm font-medium text-gray-400 mb-2 flex items-center justify-between">
+                        
+
+<div>
+                            音量 (Volume): <span id="volume-display" class="font-bold text-accent-rust">0.50</span>
+                        </div>
+                        <input type="number" id="volume-input" min="0" max="1" value="0.5" step="0.01"
+                               class="w-24 p-1 border border-gray-600 rounded text-right bg-gray-700 text-gray-100 focus:outline-none focus:ring-2 focus:ring-accent-rust">
+                    </label>
+                    <input type="range" id="volume-slider" min="0" max="1" value="0.5" step="0.01" 
+                           class="w-full h-2 bg-gray-600 rounded-lg appearance-none cursor-pointer range-lg">
+                </div>
+
+                
+
+<button id="toggle-sound" 
+                        class="w-full py-3 px-4 text-white bg-accent-rust rounded-lg shadow-xl hover:bg-orange-700 transition duration-300 font-semibold focus:outline-none focus:ring-4 focus:ring-orange-800 mb-3">
+                    開始發聲
+                </button>
+
+                
+
+<button id="download-screenshot" 
+                        class="w-full py-3 px-4 text-gray-200 bg-gray-700 rounded-lg shadow-md hover:bg-gray-600 transition duration-300 font-semibold focus:outline-none focus:ring-4 focus:ring-gray-500">
+                    下載示波器畫面
+                </button>
+            </div>
+
+            
+
+<div class="oscilloscope w-full lg:w-2/3 p-4 bg-oscilloscope-bg rounded-xl shadow-inner border border-gray-700">
+                <h2 class="text-xl font-semibold mb-2 text-gray-100">聲音波形示波器</h2>
+                <!-- 修正文字說明，與新增的刻度標註對應 -->
+                <div class="text-xs text-gray-400 mb-2">縱軸：振幅 (-1 到 +1) | 橫軸：時間 (0 到 25ms)</div> 
+                <div class="w-full aspect-video h-80">
+                    <canvas id="oscilloscope-canvas" class="rounded-lg"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <!-- V1.0.23 版權資訊，版本號更新 -->
+    <div class="text-xs text-gray-500 mt-4 max-w-5xl w-full flex justify-between items-center px-1">
+        <p>版本編號: 1.0.23</p>
+        <p class="text-right">Made by 傑哥老師（紅樓老頭子） ccjhsntpc@gmail.com</p>
+    </div>
+
+    <script>
+        // Web Audio API 相關變數
+        let audioCtx;
+        let oscillator;
+        let gainNode;
+        let analyser;
+        let fixedFilter; // 固定濾波器節點，用於「柔和鋸齒波」
+        let clarinetWave; // 單簧管的周期波形
+        let fluteWave;    // 長笛的周期波形
+        let isPlaying = false;
+        let animationFrameId = null; // 儲存 requestAnimationFrame ID
+        let lastDataArray = null; // 【FIX】新增：用於儲存停止發聲時的最後一幀波形數據
+        
+        // 【v1.0.17 FIX】將 2048 設為 Analyser 的 FFT 大小
+        const fftSize = 2048; // 確保分析品質
+        // 調整緩衝區大小為 1103，以在標準 44100Hz 採樣率下接近 25ms (1103 / 44100 ≈ 25.01ms)
+        const drawBufferLength = 1103; 
+
+        // DOM 元素
+        const toggleButton = document.getElementById('toggle-sound');
+        const downloadButton = document.getElementById('download-screenshot'); // 新增下載按鈕
+        const freqSlider = document.getElementById('frequency-slider');
+        const volSlider = document.getElementById('volume-slider');
+        // 移除 freqInput 
+        const volInput = document.getElementById('volume-input');     
+        // 移除 freqDisplay
+        const volDisplay = document.getElementById('volume-display');
+        const canvas = document.getElementById('oscilloscope-canvas');
+        const canvasCtx = canvas.getContext('2d');
+        const waveformSelector = document.getElementById('waveform-selector'); 
+        
+        // 頻率預設按鈕 (A3, A4, A5)
+        const freqBtn220 = document.getElementById('freq-220');
+        const freqBtn440 = document.getElementById('freq-440');
+        const freqBtn880 = document.getElementById('freq-880');
+        
+        // 新增所有音調按鈕的 NodeList
+        const pitchButtons = document.querySelectorAll('.pitch-btn');
+
+
+        // 初始化 Web Audio Context
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    gainNode = audioCtx.createGain();
+                    analyser = audioCtx.createAnalyser();
+                    // 設定 FFT 大小為 2048 (用於分析品質)
+                    analyser.fftSize = fftSize; 
+                    analyser.connect(audioCtx.destination);
+                    
+                    // 【FIX】初始化 lastDataArray 為空的 Uint8Array (使用 1103 繪圖緩衝區大小)
+                    lastDataArray = new Uint8Array(drawBufferLength).fill(128); 
+
+                    // 1. 初始化固定濾波器 (用於柔和鋸齒波)
+                    fixedFilter = audioCtx.createBiquadFilter(); 
+                    fixedFilter.type = "lowpass"; // 低通濾波器
+                    fixedFilter.frequency.setValueAtTime(1500, audioCtx.currentTime); // 固定截止頻率 1500Hz
+                    
+                    // 2. 定義自定義波形 (PeriodicWave)
+                    // 2.1. 單簧管: 奇數次諧波為主 (1, 3, 5, 7)
+                    // 陣列長度: DC + 8次諧波 (共9個元素)
+                    const CLARINET_REAL = new Float32Array([0, 0.9, 0, 1.0, 0, 0.5, 0, 0.25, 0]); 
+                    const CLARINET_IMAG = new Float32Array(CLARINET_REAL.length).fill(0);
+                    clarinetWave = audioCtx.createPeriodicWave(CLARINET_REAL, CLARINET_IMAG, { disableNormalization: false });
+
+                    // 2.2. 長笛: 混合諧波，基音最強，音色較柔和
+                    const FLUTE_REAL = new Float32Array([0, 1.0, 0.5, 0.3, 0.2, 0.1, 0.1, 0.05, 0.05]); 
+                    const FLUTE_IMAG = new Float32Array(FLUTE_REAL.length).fill(0);
+                    fluteWave = audioCtx.createPeriodicWave(FLUTE_REAL, FLUTE_IMAG, { disableNormalization: false });
+
+                }
+                // 初始化時更新增益節點的音量
+                gainNode.gain.setValueAtTime(parseFloat(volSlider.value), audioCtx.currentTime);
+
+            } catch (error) {
+                console.error("Audio Context 初始化失敗:", error);
+                console.error("抱歉，您的瀏覽器可能不支持 Web Audio API 或初始化失敗。");
+            }
+        }
+
+        /**
+         * 統一更新頻率值 (滑桿、輸入框、顯示)
+         * @param {string|number} newValue - 新的頻率值
+         */
+        function updateFrequency(newValue) {
+            const min = 220;
+            const max = 880;
+            let parsedValue = parseFloat(newValue);
+            
+            // 限制數值在 min/max 範圍內
+            parsedValue = Math.min(max, Math.max(min, parsedValue || min)); 
+            
+            // 同步更新滑桿值 (移除數值輸入/顯示更新)
+            freqSlider.value = parsedValue;
+            
+            if (isPlaying && oscillator) {
+                // 平滑設定頻率
+                oscillator.frequency.setTargetAtTime(parsedValue, audioCtx.currentTime, 0.01);
+            }
+        }
+
+        /**
+         * 統一更新音量值 (滑桿、輸入框、顯示)
+         * @param {string|number} newValue - 新的音量值
+         */
+        function updateVolume(newValue) {
+            const min = 0.0;
+            const max = 1.0;
+            let parsedValue = parseFloat(newValue);
+
+            // 限制數值在 min/max 範圍內
+            parsedValue = Math.min(max, Math.max(min, parsedValue || min));
+            
+            // 同步更新所有控制項和顯示
+            volSlider.value = parsedValue;
+            volInput.value = parsedValue.toFixed(2);
+            volDisplay.textContent = parsedValue.toFixed(2);
+            
+            if (gainNode) {
+                // 平滑設定音量
+                gainNode.gain.setTargetAtTime(parsedValue, audioCtx.currentTime, 0.01);
+            }
+        }
+
+
+        // 開始播放聲音
+        function startSound() {
+            initAudio(); 
+            if (!audioCtx) return;
+
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().then(() => console.log("AudioContext 恢復成功"));
+            }
+
+            if (!isPlaying) {
+                oscillator = audioCtx.createOscillator();
+                
+                // 使用當前滑桿值設定頻率
+                oscillator.frequency.setValueAtTime(parseFloat(freqSlider.value), audioCtx.currentTime);
+                
+                const selectedWave = waveformSelector.value;
+
+                // 決定波形類型和連接路徑
+                if (selectedWave === 'filtered-sawtooth') {
+                    // 柔和鋸齒波：Sawtooth -> Fixed Filter -> Gain -> Analyser
+                    oscillator.type = 'sawtooth';
+                    oscillator.connect(fixedFilter);
+                    fixedFilter.connect(gainNode);
+                } else if (selectedWave === 'clarinet') {
+                    // 單簧管：Custom Periodic Wave -> Gain -> Analyser
+                    // 必須使用 setPeriodicWave 來設定自定義波形
+                    oscillator.setPeriodicWave(clarinetWave);
+                    oscillator.connect(gainNode);
+                } else if (selectedWave === 'flute') {
+                    // 長笛：Custom Periodic Wave -> Gain -> Analyser
+                    oscillator.setPeriodicWave(fluteWave);
+                    oscillator.connect(gainNode);
+                } else {
+                    // 標準波形 (Sine, Sawtooth, Triangle)：Oscillator -> Gain -> Analyser
+                    oscillator.type = selectedWave; 
+                    oscillator.connect(gainNode);
+                }
+
+                gainNode.connect(analyser); // 分析器已經連到輸出
+
+                try {
+                    oscillator.start();
+                    isPlaying = true;
+                    toggleButton.textContent = '停止發聲';
+                    // 工業風格: 停止時使用較暗的紅色
+                    toggleButton.classList.remove('bg-accent-rust', 'hover:bg-orange-700'); 
+                    toggleButton.classList.add('bg-red-700', 'hover:bg-red-600', 'focus:ring-red-900');
+                    drawWave(); // 開始繪製波形
+                } catch (e) {
+                    console.error("無法啟動振盪器:", e);
+                }
+            }
+        }
+
+        // 停止播放聲音
+        function stopSound() {
+            if (isPlaying && oscillator) {
+                
+                // 停止繪圖迴圈
+                if (animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                    animationFrameId = null;
+                }
+                
+                isPlaying = false;
+                
+                // 立即停止振盪器
+                oscillator.stop(audioCtx.currentTime); 
+                
+                const selectedWave = waveformSelector.value;
+
+                // 斷開連接
+                if (selectedWave === 'filtered-sawtooth') {
+                    // 斷開：Oscillator (Sawtooth) -> Fixed Filter
+                    oscillator.disconnect(fixedFilter); 
+                    // 斷開：Fixed Filter -> Gain
+                    fixedFilter.disconnect(gainNode); 
+                } else {
+                    // 斷開：Oscillator (Standard/Custom) -> Gain
+                    oscillator.disconnect(gainNode);
+                }
+                
+                // 斷開：Gain -> Analyser (所有情況都需要斷開)
+                gainNode.disconnect(analyser); 
+                
+                toggleButton.textContent = '開始發聲';
+                // 工業風格: 恢復為鏽橙色
+                toggleButton.classList.remove('bg-red-700', 'hover:bg-red-600', 'focus:ring-red-900');
+                toggleButton.classList.add('bg-accent-rust', 'hover:bg-orange-700', 'focus:ring-orange-800');
+                
+                // 【FIX】確保在停止時，使用最後緩存的波形數據繪製畫面
+                drawWave(); 
+            }
+        }
+        
+        // 如果波形類型變更，則需要重新啟動聲音才能讓變更生效
+        waveformSelector.addEventListener('change', () => {
+            if (isPlaying) {
+                // 先停止，再啟動，以應用新的 oscillator.type 和連接
+                stopSound();
+                startSound();
+            }
+        });
+
+
+        // 頻率滑桿變動事件 (使用統一更新函數)
+        freqSlider.addEventListener('input', (e) => updateFrequency(e.target.value));
+        // 頻率數值輸入變動事件 - 已移除
+
+        // 音量滑桿變動事件 (使用統一更新函數)
+        volSlider.addEventListener('input', (e) => updateVolume(e.target.value));
+        // 音量數值輸入變動事件
+        volInput.addEventListener('change', (e) => updateVolume(e.target.value));
+
+        // 開始/停止按鈕切換
+        toggleButton.addEventListener('click', () => {
+            if (isPlaying) {
+                stopSound();
+            } else {
+                startSound();
+            }
+        });
+
+        // 快速音調設定 (A3, A4, A5) 事件監聽
+        freqBtn220.addEventListener('click', () => updateFrequency(220));
+        freqBtn440.addEventListener('click', () => updateFrequency(440));
+        freqBtn880.addEventListener('click', () => updateFrequency(880));
+        
+        // C4-C5 音調按鈕事件監聽
+        pitchButtons.forEach(button => {
+            button.addEventListener('click', (e) => {
+                const freq = parseFloat(e.target.dataset.freq);
+                updateFrequency(freq);
+            });
+        });
+
+        // 繪製網格
+        function drawGrid() {
+            const width = canvas.width;
+            const height = canvas.height;
+            const numDivisions = 16; 
+            
+            // 網格背景為純黑
+            canvasCtx.fillStyle = '#000000'; 
+            canvasCtx.fillRect(0, 0, width, height);
+
+            // 1. 繪製細網格線 (淺灰色，中等不透明度)
+            canvasCtx.strokeStyle = 'rgba(255, 255, 255, 0.4)'; 
+            canvasCtx.lineWidth = 0.5;
+
+            // 水平線 (振幅/Y軸)
+            const hSpacing = height / numDivisions;
+            const centerDivision = numDivisions / 2;
+            for (let i = 1; i < numDivisions; i++) {
+                if (i !== centerDivision) { 
+                    canvasCtx.beginPath();
+                    const y = i * hSpacing;
+                    canvasCtx.moveTo(0, y);
+                    canvasCtx.lineTo(width, y);
+                    canvasCtx.stroke();
+                }
+            }
+
+            // 垂直線 (時間/X軸)
+            const vSpacing = width / numDivisions;
+            for (let i = 1; i < numDivisions; i++) {
+                canvasCtx.beginPath();
+                const x = i * vSpacing;
+                canvasCtx.moveTo(x, 0);
+                canvasCtx.lineTo(x, height);
+                canvasCtx.stroke();
+            }
+            
+            // 2. 繪製主要軸線 (高亮度、粗線)
+            canvasCtx.strokeStyle = 'rgba(255, 255, 255, 0.7)'; 
+            canvasCtx.lineWidth = 2.0; 
+
+            // 主要垂直線 (時間 t=0, 最左邊)
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(0, 0);
+            canvasCtx.lineTo(0, height);
+            canvasCtx.stroke();
+            
+            // 主要水平線 (零振幅, 中心點)
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(0, height / 2);
+            canvasCtx.lineTo(width, height / 2);
+            canvasCtx.stroke();
+            
+            // 3. 標註軸線刻度 (新增部分)
+            canvasCtx.fillStyle = 'rgba(255, 255, 255, 0.9)'; // 白色高亮度文字
+            canvasCtx.font = '12px Inter, sans-serif'; 
+
+            // 縱軸刻度 (振幅 Amplitude: +1, -1)
+            canvasCtx.textAlign = 'left';
+            canvasCtx.textBaseline = 'top';
+            canvasCtx.fillText('+1', 5, 5); // 頂端 +1
+
+            canvasCtx.textBaseline = 'bottom';
+            canvasCtx.fillText('-1', 5, height - 5); // 底端 -1
+
+            // 橫軸刻度 (時間 Time: 0, 25ms) - 標記在零振幅線附近
+            const centerLineY = height / 2;
+            canvasCtx.textBaseline = 'top'; 
+            
+            canvasCtx.textAlign = 'left';
+            canvasCtx.fillText('0', 5, centerLineY + 5); // 左邊 (時間 t=0)
+
+            canvasCtx.textAlign = 'right';
+            canvasCtx.fillText('25ms', width - 5, centerLineY + 5); // 右邊 (時間 t=25ms)
+        }
+
+
+        // 示波器繪圖函數
+        function drawWave() {
+            if (!analyser) {
+                 drawGrid(); // 確保至少有網格
+                 return;
+            }
+            
+            // 繪製緩衝區大小已設定為 1103
+            let dataArray = new Uint8Array(drawBufferLength); 
+            let dataToDraw;
+            
+            if (isPlaying) {
+                // 1. 播放中：取得即時數據，並儲存為最後一幀
+                analyser.getByteTimeDomainData(dataArray); 
+                lastDataArray = dataArray.slice(0); // 儲存數據副本
+                dataToDraw = dataArray;
+                
+                // 請求下一幀動畫
+                animationFrameId = requestAnimationFrame(drawWave);
+            } else {
+                // 2. 停止：使用緩存的數據
+                dataToDraw = lastDataArray;
+                
+                // 如果已經停止，就取消請求下一幀
+                if(animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                    animationFrameId = null;
+                }
+            }
+
+            // 1. 清空並繪製背景和網格
+            drawGrid();
+
+            // 2. 繪製波形 (使用技術青色)
+            canvasCtx.lineWidth = 2;
+            canvasCtx.strokeStyle = '#06b6d4'; // 波形顏色 (技術青色)
+            canvasCtx.beginPath();
+
+            // 繪製寬度是基於 drawBufferLength (1103 個樣本) 來計算
+            const sliceWidth = canvas.width * 1.0 / drawBufferLength; 
+            let x = 0;
+
+            // 繪製從 dataToDraw 來的數據
+            for(let i = 0; i < dataToDraw.length; i++) {
+                // 數據是 0-255，中心點是 128 (振幅為 0)
+                const v = dataToDraw[i] / 128.0; 
+                const y = v * canvas.height / 2;
+
+                if(i === 0) {
+                    canvasCtx.moveTo(x, y);
+                } else {
+                    canvasCtx.lineTo(x, y);
+                }
+
+                x += sliceWidth;
+            }
+
+            canvasCtx.lineTo(canvas.width, canvas.height/2);
+            canvasCtx.stroke();
+        };
+
+        // 修正 Canvas 尺寸以匹配顯示尺寸 (響應式)
+        function resizeCanvas() {
+            // 使用 clientWidth/clientHeight 確保 Canvas 和其容器尺寸一致
+            canvas.width = canvas.clientWidth; 
+            canvas.height = canvas.clientHeight;
+            
+            // 確保停止時的畫面是黑底和網格
+            // 這裡不再僅僅繪製網格，而是呼叫 drawWave 繪製靜止波形
+            if (!isPlaying) {
+                drawWave(); 
+            }
+        }
+        
+        // ---- 新增下載功能 (已修正，現在依賴於 drawWave 的數據緩存機制) ----
+        function downloadScreenshot() {
+            // 1. 強制繪製示波器的當前畫面 (無論是否在播放)
+            if (isPlaying) {
+                // 如果正在播放，先取消當前的動畫幀，強制繪製一次，然後重新啟動動畫
+                if(animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                    animationFrameId = null;
+                }
+                drawWave(); // 強制繪製一幀當前波形
+                animationFrameId = requestAnimationFrame(drawWave); // 重新啟動動畫
+            } else {
+                // 如果沒有播放，只需確保繪製最後的靜止波形和網格
+                drawWave(); 
+            }
+            
+            // 2. 取得配置值
+            const selectedText = waveformSelector.options[waveformSelector.selectedIndex].text;
+            // 提取音色名稱 (例如: 從 "正弦波 (Sine)" 中提取 "正弦波")
+            const waveformName = selectedText.split(' ')[0]; 
+            // 由於頻率滑桿移除了數值顯示，我們使用滑桿的內部值作為檔名的一部分
+            const frequency = parseFloat(freqSlider.value).toFixed(1); 
+            const volume = volDisplay.textContent;
+
+            // 3. 構造檔名
+            const filename = `${waveformName}_${frequency}Hz_${volume}Vol.png`;
+
+            // 4. 擷取 Canvas 數據並下載
+            const dataURL = canvas.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = dataURL;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+
+            // 提示用戶
+            // console.log(`畫面已下載為: ${filename}`);
+        }
+        
+        // 監聽下載按鈕
+        downloadButton.addEventListener('click', downloadScreenshot);
+        // ------------------------
+
+        // 初始設定和監聽
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas(); // 首次執行設定尺寸
+        
+        // 初始化時，確保輸入框和滑桿同步
+        updateFrequency(freqSlider.value);
+        updateVolume(volSlider.value);
+        
+    </script>
+
+</body>
+</html>
